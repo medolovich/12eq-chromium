@@ -186,7 +186,13 @@ els.power.addEventListener('click', async () => {
   els.power.disabled = true;
   showNotice('');
   try {
-    const res = await chrome.runtime.sendMessage({ type: active ? 'stop' : 'start', tabId: tab.id });
+    let res;
+    if (active) {
+      res = await chrome.runtime.sendMessage({ type: 'stop', tabId: tab.id });
+    } else {
+      const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+      res = await chrome.runtime.sendMessage({ type: 'start', tabId: tab.id, streamId });
+    }
     if (res && res.ok === false) throw new Error(res.error);
     active = !active;
   } catch (e) {
@@ -239,7 +245,7 @@ function responseDb() {
 }
 
 const xOf = (freq) => (Math.log(freq / 20) / Math.log(1000)) * W;
-const yOf = (db) => H / 2 - (clamp(db, -15, 15) / 15) * (H / 2 - 14);
+const yOf = (db) => H / 2 - (clamp(db, -14, 14) / 12) * (H / 2 - 14);
 
 function draw() {
   g2d.clearRect(0, 0, W, H);

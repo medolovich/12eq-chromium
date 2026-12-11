@@ -40,11 +40,13 @@ async function setBadge(tabId, on) {
   } catch (_) { /* вкладка уже закрыта */ }
 }
 
-async function start(tabId) {
+// streamId обычно получает попап (в момент, когда пользователь его открыл),
+// но если его нет — запрашиваем сами.
+async function start(tabId, streamId) {
   await ensureOffscreen();
   const status = await toOffscreen({ type: 'status', tabId });
   if (status?.active) return { ok: true };
-  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+  if (!streamId) streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
   const res = await toOffscreen({ type: 'start', tabId, streamId, settings: await getSettings() });
   if (res?.ok) await setBadge(tabId, true);
   return res;
@@ -67,7 +69,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target === 'offscreen') return false; // адресовано offscreen-документу
 
   const handlers = {
-    start: () => start(msg.tabId),
+    start: () => start(msg.tabId, msg.streamId),
     stop: () => stop(msg.tabId),
     status: () => status(msg.tabId),
     captureEnded: async () => {
