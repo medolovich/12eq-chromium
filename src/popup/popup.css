@@ -139,8 +139,9 @@ input[type="range"] {
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 6px; border-radius: 6px;
-  background: linear-gradient(90deg, var(--accent-2), var(--accent) var(--p100, 25%), #ffb35c calc(var(--p100, 25%) + 1%), var(--danger)) 0 0 / var(--pos, 25%) 100% no-repeat,
-              rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(90deg, transparent var(--pos, 25%), #23242f var(--pos, 25%)),
+    linear-gradient(90deg, var(--accent-2), var(--accent) 25%, #ffb35c 50%, var(--danger));
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%;
