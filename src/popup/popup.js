@@ -7,13 +7,15 @@ const $ = (id) => document.getElementById(id);
 const app = document.querySelector('.app');
 const els = {
   power: $('power'), powerLabel: $('powerLabel'), tabTitle: $('tabTitle'), notice: $('notice'),
+  tabbar: $('tabbar'), tabText: $('tabText'), captureBtn: $('captureBtn'),
   bands: $('bands'), presets: $('presets'), volume: $('volume'), volumeValue: $('volumeValue'),
   eqOn: $('eqOn'), limiter: $('limiter'), reset: $('reset'), viz: $('viz'),
 };
 
 let settings = sanitizeSettings();
 let tab = null;
-let active = false;
+let captured = false; // this tab is processed via tab capture
+let pageStatus = null; // answer of the page's content script
 const sliders = [];
 
 // ---------- Хранилище и отправка настроек ----------
@@ -28,6 +30,8 @@ function commit() {
     requestAnimationFrame(() => {
       applyQueued = false;
       chrome.runtime.sendMessage({ target: 'offscreen', type: 'apply', settings }).catch(() => {});
+      // Live preview on this tab; other tabs follow when the settings are saved.
+      if (tab) chrome.tabs.sendMessage(tab.id, { type: 'apply', settings }).catch(() => {});
     });
   }
   invalidateCurve();
@@ -154,7 +158,7 @@ els.eqOn.addEventListener('change', () => {
 });
 els.limiter.addEventListener('change', () => { settings.limiter = els.limiter.checked; commit(); });
 els.reset.addEventListener('click', () => {
-  settings = sanitizeSettings({ limiter: settings.limiter });
+  settings = sanitizeSettings({ limiter: settings.limiter, enabled: settings.enabled });
   renderAll();
   commit();
 });
@@ -168,7 +172,7 @@ function renderAll() {
   app.classList.toggle('eq-off', !settings.eqOn);
 }
 
-// ---------- Включение для вкладки ----------
+// ---------- Global switch and tab state ----------
 
 function showNotice(text) {
   els.notice.hidden = !text;
@@ -176,31 +180,100 @@ function showNotice(text) {
 }
 
 function renderPower() {
-  els.power.setAttribute('aria-pressed', String(active));
-  els.powerLabel.textContent = active ? 'Вкл' : 'Выкл';
-  els.power.title = active ? 'Выключить для этой вкладки' : 'Включить для этой вкладки';
+  const on = settings.enabled;
+  els.power.setAttribute('aria-pressed', String(on));
+  els.powerLabel.textContent = on ? 'Вкл' : 'Выкл';
+  els.power.title = on ? 'Выключить на всех вкладках' : 'Включить на всех вкладках';
+  renderTabState();
   startSpectrum();
 }
 
 els.power.addEventListener('click', async () => {
+  settings.enabled = !settings.enabled;
+  showNotice('');
+  await chrome.storage.local.set({ settings }); // saved at once: all tabs react
+  renderPower();
+  setTimeout(refreshPageStatus, 300);
+});
+
+const RESTRICTED = /^(chrome|edge|brave|opera|vivaldi|about|devtools|chrome-extension|view-source):|^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/;
+
+function renderTabState() {
+  const bar = els.tabbar;
+  const btn = els.captureBtn;
+  let text = '';
+  let kind = '';
+  let button = null;
+
+  if (!settings.enabled || !tab) {
+    bar.hidden = true;
+    return;
+  }
+  if (tab.url && RESTRICTED.test(tab.url)) {
+    text = 'На служебных страницах браузера эквалайзер не работает.';
+    kind = 'warn';
+  } else if (captured) {
+    text = 'Звук вкладки обрабатывается через захват.';
+    kind = 'ok';
+    button = 'Отключить захват';
+  } else if (!pageStatus) {
+    text = 'Страница открыта до установки расширения. Обновите её или включите захват.';
+    kind = 'warn';
+    button = 'Включить захват';
+  } else if (pageStatus.pending > 0) {
+    text = 'Кликните по странице: браузер ждёт действия, чтобы разрешить обработку звука.';
+    kind = 'warn';
+  } else if (pageStatus.routed > 0) {
+    text = 'Работает на этой вкладке.';
+    kind = 'ok';
+  } else if (pageStatus.skipped > 0) {
+    text = pageStatus.reason === 'drm'
+      ? 'Звук здесь защищён (DRM). Включите захват вкладки.'
+      : 'Этот плеер недоступен обычному режиму. Включите захват вкладки.';
+    kind = 'warn';
+    button = 'Включить захват';
+  } else {
+    text = 'Подключится автоматически, когда на странице заиграет звук.';
+  }
+
+  bar.hidden = false;
+  bar.className = `tabbar ${kind}`;
+  els.tabText.textContent = text;
+  btn.hidden = !button;
+  if (button) btn.textContent = button;
+}
+
+async function refreshPageStatus() {
   if (!tab) return;
-  els.power.disabled = true;
+  try {
+    pageStatus = (await chrome.tabs.sendMessage(tab.id, { type: 'eqStatus' })) || null;
+  } catch (_) {
+    pageStatus = null;
+  }
+  renderTabState();
+  startSpectrum();
+}
+
+els.captureBtn.addEventListener('click', async () => {
+  if (!tab) return;
+  els.captureBtn.disabled = true;
   showNotice('');
   try {
     let res;
-    if (active) {
+    if (captured) {
       res = await chrome.runtime.sendMessage({ type: 'stop', tabId: tab.id });
     } else {
       const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       res = await chrome.runtime.sendMessage({ type: 'start', tabId: tab.id, streamId });
     }
     if (res && res.ok === false) throw new Error(res.error);
-    active = !active;
+    captured = !captured;
   } catch (e) {
     showNotice(humanError(e));
   } finally {
-    els.power.disabled = false;
-    renderPower();
+    els.captureBtn.disabled = false;
+    renderTabState();
+    startSpectrum();
   }
 });
 
@@ -337,15 +410,18 @@ function invalidateCurve() {
 
 // Опрос спектра: цикл на setTimeout, который сам останавливается.
 let specTimer = 0;
+const spectrumWanted = () => settings.enabled && (captured || pageStatus?.routed > 0) && !document.hidden;
 function startSpectrum() {
-  if (!specTimer && active && !document.hidden) specTimer = setTimeout(spectrumTick, 0);
+  if (!specTimer && spectrumWanted()) specTimer = setTimeout(spectrumTick, 0);
 }
 async function spectrumTick() {
   let data = null;
   try {
-    const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'spectrum', tabId: tab.id, bins: BINS });
+    const res = captured
+      ? await chrome.runtime.sendMessage({ target: 'offscreen', type: 'spectrum', tabId: tab.id, bins: BINS })
+      : await chrome.tabs.sendMessage(tab.id, { type: 'spectrum', bins: BINS });
     data = res?.data || null;
-  } catch (_) { /* offscreen-документа нет */ }
+  } catch (_) { /* nothing is processing audio in this tab */ }
 
   let moving = false;
   let silent = true;
@@ -360,7 +436,7 @@ async function spectrumTick() {
   if (moving) invalidate(); // тишина — холст не трогаем
 
   specTimer = 0;
-  if (active && !document.hidden) specTimer = setTimeout(spectrumTick, silent && !moving ? IDLE_MS : FRAME_MS);
+  if (spectrumWanted()) specTimer = setTimeout(spectrumTick, silent && !moving ? IDLE_MS : FRAME_MS);
   else if (peaks.some((p) => p > 0)) { peaks.fill(0); invalidate(); }
 }
 document.addEventListener('visibilitychange', startSpectrum);
@@ -381,13 +457,16 @@ async function init() {
   els.tabTitle.title = els.tabTitle.textContent;
   try {
     const st = await chrome.runtime.sendMessage({ type: 'status', tabId: tab.id });
-    active = !!st?.active;
-  } catch (_) { active = false; }
+    captured = !!st?.active;
+  } catch (_) { captured = false; }
   renderPower();
+  await refreshPageStatus();
+  // The page may start playing while the popup is open.
+  setInterval(() => { if (settings.enabled && !captured && !(pageStatus?.routed > 0)) refreshPageStatus(); }, 1500);
 }
 
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg?.type === 'captureEnded' && tab && msg.tabId === tab.id) { active = false; renderPower(); }
+  if (msg?.type === 'captureEnded' && tab && msg.tabId === tab.id) { captured = false; renderPower(); }
 });
 
 init();

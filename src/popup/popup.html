@@ -16,11 +16,17 @@
           <div class="tab-title" id="tabTitle">—</div>
         </div>
       </div>
-      <button class="power" id="power" type="button" aria-pressed="false" title="Включить для этой вкладки">
+      <button class="power" id="power" type="button" aria-pressed="false" title="Включить на всех вкладках">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
         <span id="powerLabel">Выкл</span>
       </button>
     </header>
+
+    <div class="tabbar" id="tabbar" hidden>
+      <span class="tabbar-dot" id="tabDot"></span>
+      <span class="tabbar-text" id="tabText"></span>
+      <button class="tabbar-btn" id="captureBtn" type="button" hidden></button>
+    </div>
 
     <div class="notice" id="notice" hidden></div>
 

@@ -1,4 +1,5 @@
-// Фоновый service worker: управляет offscreen-документом и захватом вкладок.
+// Service worker: global badge, tab-capture fallback (offscreen document) and
+// the fullscreen fix for captured tabs.
 import { sanitizeSettings } from './shared.js';
 
 const OFFSCREEN_URL = 'src/offscreen/offscreen.html';
@@ -33,29 +34,33 @@ async function getSettings() {
   return sanitizeSettings(settings);
 }
 
-async function setBadge(tabId, on) {
-  try {
-    await chrome.action.setBadgeText({ tabId, text: on ? 'ON' : '' });
-    if (on) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#7c5cff' });
-  } catch (_) { /* вкладка уже закрыта */ }
+async function updateBadge() {
+  const { enabled } = await getSettings();
+  await chrome.action.setBadgeText({ text: enabled ? 'ON' : '' });
+  await chrome.action.setBadgeBackgroundColor({ color: '#7c5cff' });
 }
 
-// streamId обычно получает попап (в момент, когда пользователь его открыл),
-// но если его нет — запрашиваем сами.
+// Tell the tab's content script to stand aside while tab capture processes it.
+function setBypass(tabId, on) {
+  return chrome.tabs.sendMessage(tabId, { type: 'captureBypass', on }).catch(() => {});
+}
+
+// The popup normally obtains streamId right after the user's click; request it
+// here only as a fallback.
 async function start(tabId, streamId) {
   await ensureOffscreen();
   const status = await toOffscreen({ type: 'status', tabId });
   if (status?.active) return { ok: true };
   if (!streamId) streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
   const res = await toOffscreen({ type: 'start', tabId, streamId, settings: await getSettings() });
-  if (res?.ok) await setBadge(tabId, true);
+  if (res?.ok) await setBypass(tabId, true);
   return res;
 }
 
 async function stop(tabId) {
   if (!(await hasOffscreen())) return { ok: true };
   const res = await toOffscreen({ type: 'stop', tabId });
-  await setBadge(tabId, false);
+  await setBypass(tabId, false);
   if (res?.remaining === 0) await chrome.offscreen.closeDocument().catch(() => {});
   return { ok: true };
 }
@@ -95,7 +100,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     status: () => status(msg.tabId),
     pageFullscreen: () => pageFullscreen(sender.tab, !!msg.on),
     captureEnded: async () => {
-      await setBadge(msg.tabId, false);
       const s = await status(-1).catch(() => null);
       if (s && s.tabs?.length === 0) await chrome.offscreen.closeDocument().catch(() => {});
       return { ok: true };
@@ -109,3 +113,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     .catch((e) => sendResponse({ ok: false, error: String(e?.message || e) }));
   return true;
 });
+
+async function stopAllCaptures() {
+  if (!(await hasOffscreen())) return;
+  const { tabs = [] } = (await toOffscreen({ type: 'status', tabId: -1 })) || {};
+  for (const tabId of tabs) await stop(tabId);
+}
+
+// The global switch lives in storage, so it survives browser restarts.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings) return;
+  const was = changes.settings.oldValue?.enabled === true;
+  const now = changes.settings.newValue?.enabled === true;
+  if (was === now) return;
+  updateBadge();
+  if (!now) stopAllCaptures();
+});
+chrome.runtime.onStartup.addListener(updateBadge);
+chrome.runtime.onInstalled.addListener(updateBadge);

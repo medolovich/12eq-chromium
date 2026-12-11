@@ -3,6 +3,7 @@
 // leaves fullscreen so it can make the whole window fullscreen instead.
 // The script does nothing until a fullscreen change happens.
 (() => {
+  if (window !== top) return;
   let last = false;
   document.addEventListener('fullscreenchange', () => {
     const on = !!document.fullscreenElement;

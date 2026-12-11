@@ -12,6 +12,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -68,6 +69,23 @@ body {
   padding: 10px 12px; border-radius: 12px; font-size: 12px;
   background: rgba(255, 92, 122, 0.1); border: 1px solid rgba(255, 92, 122, 0.3); color: #ffb3c1;
 }
+
+/* Статус вкладки */
+.tabbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px 8px 12px; border-radius: 12px; font-size: 12px;
+  background: var(--card); border: 1px solid var(--card-border); color: var(--muted);
+}
+.tabbar-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.tabbar.ok .tabbar-dot { background: #34d399; box-shadow: 0 0 8px #34d399; }
+.tabbar.warn .tabbar-dot { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+.tabbar-text { flex: 1; min-width: 0; }
+.tabbar-btn {
+  flex: none; padding: 5px 10px; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 600;
+  background: rgba(124, 92, 255, 0.22); border: 1px solid rgba(124, 92, 255, 0.6); color: #fff;
+}
+.tabbar-btn:hover { background: rgba(124, 92, 255, 0.35); }
+.tabbar-btn:disabled { opacity: .5; cursor: progress; }
 
 /* Визуализация */
 .viz { position: relative; height: 120px; overflow: hidden; }

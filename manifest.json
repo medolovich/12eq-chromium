@@ -37,10 +37,14 @@
         "<all_urls>"
       ],
       "js": [
+        "src/core.js",
+        "src/chain.js",
+        "src/content/eq.js",
         "src/content/fullscreen.js"
       ],
-      "run_at": "document_idle",
-      "all_frames": false
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
     }
   ]
 }
