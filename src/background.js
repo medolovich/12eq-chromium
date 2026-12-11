@@ -19,7 +19,7 @@ async function ensureOffscreen() {
     creating = chrome.offscreen.createDocument({
       url: OFFSCREEN_URL,
       reasons: ['USER_MEDIA'],
-      justification: 'Обработка звука вкладки эквалайзером',
+      justification: 'Process tab audio with the equalizer',
     }).finally(() => { creating = null; });
   }
   await creating;

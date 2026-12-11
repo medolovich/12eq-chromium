@@ -4,6 +4,13 @@ import {
 } from '../shared.js';
 
 const $ = (id) => document.getElementById(id);
+const t = (key, ...subs) => chrome.i18n.getMessage(key, subs) || key;
+
+// Static texts: data-i18n (text), data-i18n-title, data-i18n-aria (aria-label).
+document.documentElement.lang = chrome.i18n.getUILanguage().split('-')[0];
+document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
 const app = document.querySelector('.plate');
 const els = {
   power: $('power'), powerLabel: $('powerLabel'), tabTitle: $('tabTitle'), notice: $('notice'),
@@ -18,7 +25,7 @@ let captured = false; // this tab is processed via tab capture
 let pageStatus = null; // answer of the page's content script
 const sliders = [];
 
-// ---------- Хранилище и отправка настроек ----------
+// ---------- Storage and applying settings ----------
 
 let saveTimer = 0;
 let applyQueued = false;
@@ -52,7 +59,7 @@ function detectPreset() {
   settings.preset = match ? match[0] : 'custom';
 }
 
-// ---------- Вертикальные ползунки ----------
+// ---------- Vertical faders ----------
 
 function buildBands() {
   BANDS.forEach((freq, i) => {
@@ -61,7 +68,7 @@ function buildBands() {
     band.innerHTML = `
       <div class="band-value"></div>
       <div class="vslider" tabindex="0" role="slider" aria-orientation="vertical"
-           aria-valuemin="${GAIN_MIN}" aria-valuemax="${GAIN_MAX}" aria-label="${formatFreq(freq)} Гц">
+           aria-valuemin="${GAIN_MIN}" aria-valuemax="${GAIN_MAX}" aria-label="${formatFreq(freq)} ${t('hz')}">
         <div class="track"></div><div class="zero"></div><div class="fill"></div><div class="thumb"></div>
       </div>
       <div class="band-freq">${formatFreq(freq)}</div>`;
@@ -107,17 +114,17 @@ function setGain(i, value) {
 function renderBand(i) {
   const s = sliders[i];
   const g = settings.gains[i];
-  const pos = (GAIN_MAX - g) / (GAIN_MAX - GAIN_MIN) * 100; // % сверху
+  const pos = (GAIN_MAX - g) / (GAIN_MAX - GAIN_MIN) * 100; // % from the top
   s.thumb.style.top = `${pos}%`;
   s.fill.style.top = `${Math.min(pos, 50)}%`;
   s.fill.style.height = `${Math.abs(pos - 50)}%`;
   s.value.textContent = g === 0 ? '0' : `${g > 0 ? '+' : '−'}${Math.abs(g)}`;
   s.band.classList.toggle('changed', g !== 0);
   s.el.setAttribute('aria-valuenow', String(g));
-  s.el.setAttribute('aria-valuetext', `${g} дБ`);
+  s.el.setAttribute('aria-valuetext', `${g} ${t('db')}`);
 }
 
-// ---------- Пресеты ----------
+// ---------- Presets ----------
 
 function buildPresets() {
   for (const [key, p] of Object.entries(PRESETS)) {
@@ -128,7 +135,7 @@ function buildPresets() {
     const led = document.createElement('span');
     led.className = 'led';
     led.setAttribute('aria-hidden', 'true');
-    b.append(led, p.name);
+    b.append(led, t(`preset_${key}`));
     b.addEventListener('click', () => {
       settings.gains = p.gains.slice();
       settings.preset = key;
@@ -150,7 +157,7 @@ function renderPresets() {
   });
 }
 
-// ---------- Громкость и переключатели ----------
+// ---------- Volume and toggles ----------
 
 function renderVolume() {
   const v = settings.volume;
@@ -162,7 +169,7 @@ function renderVolume() {
 
 els.volume.addEventListener('input', () => {
   let v = Number(els.volume.value);
-  if (Math.abs(v - 100) <= 5) v = 100; // «прилипание» к 100%
+  if (Math.abs(v - 100) <= 5) v = 100; // snap to 100%
   settings.volume = v;
   renderVolume();
   commit();
@@ -201,8 +208,8 @@ function showNotice(text) {
 function renderPower() {
   const on = settings.enabled;
   els.power.setAttribute('aria-pressed', String(on));
-  els.powerLabel.textContent = on ? 'Вкл' : 'Выкл';
-  els.power.title = on ? 'Выключить на всех вкладках' : 'Включить на всех вкладках';
+  els.powerLabel.textContent = t(on ? 'power_on' : 'power_off');
+  els.power.title = t(on ? 'power_title_on' : 'power_title_off');
   renderTabState();
   startSpectrum();
 }
@@ -227,35 +234,35 @@ function renderTabState() {
 
   if (!settings.enabled || !tab) {
     bar.className = 'display-status';
-    els.tabText.textContent = settings.enabled ? '' : 'Выключено на всех вкладках.';
+    els.tabText.textContent = settings.enabled ? '' : t('status_off');
     btn.hidden = true;
     return;
   }
   if (tab.url && RESTRICTED.test(tab.url)) {
-    text = 'На служебных страницах браузера эквалайзер не работает.';
+    text = t('status_restricted');
     kind = 'warn';
   } else if (captured) {
-    text = 'Звук вкладки обрабатывается через захват.';
+    text = t('status_captured');
     kind = 'ok';
-    button = 'Отключить захват';
+    button = t('capture_off');
   } else if (!pageStatus) {
-    text = 'Страница открыта до установки расширения. Обновите её или включите захват.';
+    text = t('status_no_script');
     kind = 'warn';
-    button = 'Включить захват';
+    button = t('capture_on');
   } else if (pageStatus.pending > 0) {
-    text = 'Кликните по странице: браузер ждёт действия, чтобы разрешить обработку звука.';
+    text = t('status_pending');
     kind = 'warn';
   } else if (pageStatus.routed > 0) {
-    text = 'Работает на этой вкладке.';
+    text = t('status_ok');
     kind = 'ok';
   } else if (pageStatus.skipped > 0) {
     text = pageStatus.reason === 'drm'
-      ? 'Звук здесь защищён (DRM). Включите захват вкладки.'
-      : 'Этот плеер недоступен обычному режиму. Включите захват вкладки.';
+      ? t('status_drm')
+      : t('status_blocked');
     kind = 'warn';
-    button = 'Включить захват';
+    button = t('capture_on');
   } else {
-    text = 'Подключится автоматически, когда на странице заиграет звук.';
+    text = t('status_waiting');
   }
 
   bar.className = `display-status ${kind}`;
@@ -301,17 +308,17 @@ els.captureBtn.addEventListener('click', async () => {
 function humanError(e) {
   const m = String(e?.message || e);
   if (/Chrome pages|cannot be captured|chrome:\/\/|brave:\/\/|extension/i.test(m)) {
-    return 'Эту страницу нельзя захватить: браузер не разрешает расширениям обрабатывать звук служебных страниц и магазина расширений.';
+    return t('err_restricted');
   }
-  if (/active stream/i.test(m)) return 'Звук этой вкладки уже захвачен другим расширением или записью экрана.';
-  if (/invoked|activeTab|permission/i.test(m)) return 'Нет доступа к вкладке. Закройте и снова откройте окно расширения на нужной вкладке.';
-  return `Не удалось включить: ${m}`;
+  if (/active stream/i.test(m)) return t('err_busy');
+  if (/invoked|activeTab|permission/i.test(m)) return t('err_access');
+  return t('err_generic', m);
 }
 
-// ---------- Визуализация: спектр + кривая АЧХ ----------
-// Экономный режим: кривая рисуется в отдельный слой только при изменении настроек,
-// спектр — не чаще 30 раз в секунду и только когда эквалайзер включён, есть звук
-// и окно видно. В остальное время холст не перерисовывается вовсе.
+// ---------- Display: spectrum + response curve ----------
+// Frugal: the curve is drawn into a cached layer only when settings change; the
+// spectrum updates at most 25 times a second, only while the EQ is on, audio is
+// processed and the popup is visible. Otherwise the canvas is not redrawn.
 
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
 const rect = els.viz.getBoundingClientRect();
@@ -321,8 +328,8 @@ const g2d = els.viz.getContext('2d');
 const layer = new OffscreenCanvas(W, H);
 const lctx = layer.getContext('2d');
 const BINS = 48;
-const FRAME_MS = 40; // 25 кадров/с — глазу хватает
-const IDLE_MS = 250; // в тишине опрашиваем редко
+const FRAME_MS = 40; // 25 fps is enough for the eye
+const IDLE_MS = 250; // poll rarely during silence
 const peaks = new Float32Array(BINS);
 let layerDirty = true;
 let drawQueued = false;
@@ -428,7 +435,7 @@ function invalidateCurve() {
   invalidate();
 }
 
-// Опрос спектра: цикл на setTimeout, который сам останавливается.
+// Spectrum polling: a setTimeout loop that stops by itself.
 let specTimer = 0;
 const spectrumWanted = () => settings.enabled && (captured || pageStatus?.routed > 0) && !document.hidden;
 function startSpectrum() {
@@ -453,7 +460,7 @@ async function spectrumTick() {
     if (next !== peaks[b]) moving = true;
     peaks[b] = next;
   }
-  if (moving) invalidate(); // тишина — холст не трогаем
+  if (moving) invalidate(); // silence: leave the canvas alone
 
   specTimer = 0;
   if (spectrumWanted()) specTimer = setTimeout(spectrumTick, silent && !moving ? IDLE_MS : FRAME_MS);
@@ -461,7 +468,7 @@ async function spectrumTick() {
 }
 document.addEventListener('visibilitychange', startSpectrum);
 
-// ---------- Старт ----------
+// ---------- Startup ----------
 
 async function init() {
   buildBands();

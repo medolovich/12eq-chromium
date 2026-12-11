@@ -1,0 +1,136 @@
+{
+  "extName": {
+    "message": "EQ12 — Equalizer & Volume Booster"
+  },
+  "extDescription": {
+    "message": "12-band equalizer and volume booster up to 400% for every tab. One switch, same sound everywhere. Lightweight, no data collected."
+  },
+  "power_on": {
+    "message": "On"
+  },
+  "power_off": {
+    "message": "Off"
+  },
+  "power_title_on": {
+    "message": "Turn off in all tabs"
+  },
+  "power_title_off": {
+    "message": "Turn on in all tabs"
+  },
+  "aria_display": {
+    "message": "Spectrum and equalizer curve"
+  },
+  "aria_bands": {
+    "message": "Equalizer bands"
+  },
+  "aria_presets": {
+    "message": "Presets"
+  },
+  "volume": {
+    "message": "Volume"
+  },
+  "eq": {
+    "message": "Equalizer"
+  },
+  "limiter": {
+    "message": "Limiter"
+  },
+  "limiter_title": {
+    "message": "Keeps boosted sound from distorting"
+  },
+  "reset": {
+    "message": "Reset"
+  },
+  "hz": {
+    "message": "Hz"
+  },
+  "db": {
+    "message": "dB"
+  },
+  "status_off": {
+    "message": "Off in all tabs."
+  },
+  "status_restricted": {
+    "message": "The equalizer can't run on browser pages."
+  },
+  "status_captured": {
+    "message": "This tab's audio is processed via tab capture."
+  },
+  "status_no_script": {
+    "message": "This page was opened before EQ12 was installed. Reload it or use tab capture."
+  },
+  "status_pending": {
+    "message": "Click the page: the browser waits for an action before allowing audio processing."
+  },
+  "status_ok": {
+    "message": "Working in this tab."
+  },
+  "status_drm": {
+    "message": "Audio here is protected (DRM). Use tab capture."
+  },
+  "status_blocked": {
+    "message": "This player can't be reached in normal mode. Use tab capture."
+  },
+  "status_waiting": {
+    "message": "Connects automatically when the page plays audio."
+  },
+  "capture_on": {
+    "message": "Use tab capture"
+  },
+  "capture_off": {
+    "message": "Stop capture"
+  },
+  "err_restricted": {
+    "message": "This page can't be captured: the browser doesn't let extensions process audio of its own pages or the Web Store."
+  },
+  "err_busy": {
+    "message": "This tab's audio is already captured by another extension or a screen recording."
+  },
+  "err_access": {
+    "message": "No access to this tab. Close and reopen the EQ12 window on the tab you want."
+  },
+  "err_generic": {
+    "message": "Couldn't turn on capture: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "preset_flat": {
+    "message": "Flat"
+  },
+  "preset_bass": {
+    "message": "Bass"
+  },
+  "preset_bassTreble": {
+    "message": "Bass & treble"
+  },
+  "preset_rock": {
+    "message": "Rock"
+  },
+  "preset_pop": {
+    "message": "Pop"
+  },
+  "preset_electronic": {
+    "message": "Electronic"
+  },
+  "preset_hiphop": {
+    "message": "Hip-hop"
+  },
+  "preset_jazz": {
+    "message": "Jazz"
+  },
+  "preset_classical": {
+    "message": "Classical"
+  },
+  "preset_vocal": {
+    "message": "Vocal"
+  },
+  "preset_treble": {
+    "message": "Treble"
+  },
+  "preset_night": {
+    "message": "Night"
+  }
+}

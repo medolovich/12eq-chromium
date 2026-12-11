@@ -1,0 +1,136 @@
+{
+  "extName": {
+    "message": "EQ12 — эквалайзер и усилитель громкости"
+  },
+  "extDescription": {
+    "message": "12-полосный эквалайзер и усилитель громкости до 400% для всех вкладок. Один переключатель, лёгкий, без сбора данных."
+  },
+  "power_on": {
+    "message": "Вкл"
+  },
+  "power_off": {
+    "message": "Выкл"
+  },
+  "power_title_on": {
+    "message": "Выключить на всех вкладках"
+  },
+  "power_title_off": {
+    "message": "Включить на всех вкладках"
+  },
+  "aria_display": {
+    "message": "Спектр и кривая эквалайзера"
+  },
+  "aria_bands": {
+    "message": "Полосы эквалайзера"
+  },
+  "aria_presets": {
+    "message": "Пресеты"
+  },
+  "volume": {
+    "message": "Громкость"
+  },
+  "eq": {
+    "message": "Эквалайзер"
+  },
+  "limiter": {
+    "message": "Лимитер"
+  },
+  "limiter_title": {
+    "message": "Не даёт звуку хрипеть при сильном усилении"
+  },
+  "reset": {
+    "message": "Сбросить"
+  },
+  "hz": {
+    "message": "Гц"
+  },
+  "db": {
+    "message": "дБ"
+  },
+  "status_off": {
+    "message": "Выключено на всех вкладках."
+  },
+  "status_restricted": {
+    "message": "На служебных страницах браузера эквалайзер не работает."
+  },
+  "status_captured": {
+    "message": "Звук вкладки обрабатывается через захват."
+  },
+  "status_no_script": {
+    "message": "Страница открыта до установки расширения. Обновите её или включите захват."
+  },
+  "status_pending": {
+    "message": "Кликните по странице: браузер ждёт действия, чтобы разрешить обработку звука."
+  },
+  "status_ok": {
+    "message": "Работает на этой вкладке."
+  },
+  "status_drm": {
+    "message": "Звук здесь защищён (DRM). Включите захват вкладки."
+  },
+  "status_blocked": {
+    "message": "Этот плеер недоступен обычному режиму. Включите захват вкладки."
+  },
+  "status_waiting": {
+    "message": "Подключится автоматически, когда на странице заиграет звук."
+  },
+  "capture_on": {
+    "message": "Включить захват"
+  },
+  "capture_off": {
+    "message": "Отключить захват"
+  },
+  "err_restricted": {
+    "message": "Эту страницу нельзя захватить: браузер не разрешает расширениям обрабатывать звук служебных страниц и магазина расширений."
+  },
+  "err_busy": {
+    "message": "Звук этой вкладки уже захвачен другим расширением или записью экрана."
+  },
+  "err_access": {
+    "message": "Нет доступа к вкладке. Закройте и снова откройте окно расширения на нужной вкладке."
+  },
+  "err_generic": {
+    "message": "Не удалось включить: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "preset_flat": {
+    "message": "Ровно"
+  },
+  "preset_bass": {
+    "message": "Бас"
+  },
+  "preset_bassTreble": {
+    "message": "Бас и верха"
+  },
+  "preset_rock": {
+    "message": "Рок"
+  },
+  "preset_pop": {
+    "message": "Поп"
+  },
+  "preset_electronic": {
+    "message": "Электроника"
+  },
+  "preset_hiphop": {
+    "message": "Хип-хоп"
+  },
+  "preset_jazz": {
+    "message": "Джаз"
+  },
+  "preset_classical": {
+    "message": "Классика"
+  },
+  "preset_vocal": {
+    "message": "Голос"
+  },
+  "preset_treble": {
+    "message": "Верха"
+  },
+  "preset_night": {
+    "message": "Ночной"
+  }
+}

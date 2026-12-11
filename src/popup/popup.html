@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="color-scheme" content="light">
@@ -13,13 +13,13 @@
         <span class="wordmark">EQ12</span>
         <span class="tab-title" id="tabTitle">—</span>
       </div>
-      <button class="key power" id="power" type="button" aria-pressed="false" title="Включить на всех вкладках">
+      <button class="key power" id="power" type="button" aria-pressed="false" data-i18n-title="power_title_off">
         <span class="led" aria-hidden="true"></span>
-        <span id="powerLabel">Выкл</span>
+        <span id="powerLabel" data-i18n="power_off"></span>
       </button>
     </header>
 
-    <section class="display" aria-label="Спектр и кривая эквалайзера">
+    <section class="display" data-i18n-aria="aria_display">
       <canvas id="viz"></canvas>
       <div class="display-status" id="tabbar">
         <span class="status-dot" id="tabDot" aria-hidden="true"></span>
@@ -30,18 +30,18 @@
 
     <div class="notice" id="notice" role="alert" hidden></div>
 
-    <section class="bank" aria-label="Полосы эквалайзера">
+    <section class="bank" data-i18n-aria="aria_bands">
       <div class="scale" aria-hidden="true">
         <span style="--y: 0">+12</span><span style="--y: .25">+6</span><span style="--y: .5">0</span><span style="--y: .75">−6</span><span style="--y: 1">−12</span>
       </div>
       <div class="bands" id="bands"></div>
     </section>
 
-    <section class="presets" id="presets" aria-label="Пресеты"></section>
+    <section class="presets" id="presets" data-i18n-aria="aria_presets"></section>
 
     <section class="output">
       <div class="volume">
-        <label class="volume-label" for="volume">Громкость</label>
+        <label class="volume-label" for="volume" data-i18n="volume"></label>
         <span class="volume-value" id="volumeValue">100%</span>
         <div class="volume-slot">
           <input type="range" id="volume" min="0" max="400" step="5" value="100">
@@ -51,9 +51,9 @@
         </div>
       </div>
       <div class="keys">
-        <label class="key toggle"><input type="checkbox" id="eqOn" checked><span class="led slider" aria-hidden="true"></span>Эквалайзер</label>
-        <label class="key toggle" title="Не даёт звуку хрипеть при сильном усилении"><input type="checkbox" id="limiter" checked><span class="led slider" aria-hidden="true"></span>Лимитер</label>
-        <button class="key" id="reset" type="button">Сбросить</button>
+        <label class="key toggle"><input type="checkbox" id="eqOn" checked><span class="led slider" aria-hidden="true"></span><span data-i18n="eq"></span></label>
+        <label class="key toggle" data-i18n-title="limiter_title"><input type="checkbox" id="limiter" checked><span class="led slider" aria-hidden="true"></span><span data-i18n="limiter"></span></label>
+        <button class="key" id="reset" type="button" data-i18n="reset"></button>
       </div>
     </section>
   </main>

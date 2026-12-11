@@ -5,22 +5,22 @@
 
   const GAIN_MIN = -12;
   const GAIN_MAX = 12;
-  const VOLUME_MAX = 400; // проценты
+  const VOLUME_MAX = 400; // percent
   const Q = 1.1;
 
   const PRESETS = {
-    flat:       { name: 'Ровно',         gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-    bass:       { name: 'Бас',           gains: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0] },
-    bassTreble: { name: 'Бас и верха',   gains: [6, 5, 3, 1, 0, -1, -1, 0, 2, 3, 4, 5] },
-    rock:       { name: 'Рок',           gains: [5, 4, 3, 1, -1, -2, -1, 1, 3, 4, 4, 4] },
-    pop:        { name: 'Поп',           gains: [-1, 0, 2, 3, 4, 3, 1, 0, 0, 1, 1, 1] },
-    electronic: { name: 'Электроника',   gains: [6, 5, 2, 0, -2, 0, 1, 2, 3, 4, 4, 5] },
-    hiphop:     { name: 'Хип-хоп',       gains: [6, 6, 4, 2, -1, -1, 1, 0, 1, 2, 2, 2] },
-    jazz:       { name: 'Джаз',          gains: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3, 3, 3] },
-    classical:  { name: 'Классика',      gains: [4, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 4] },
-    vocal:      { name: 'Голос',         gains: [-3, -2, -1, 0, 2, 4, 5, 4, 2, 1, 0, -1] },
-    treble:     { name: 'Верха',         gains: [0, 0, 0, 0, 0, 0, 1, 3, 5, 6, 7, 7] },
-    night:      { name: 'Ночной',        gains: [-4, -3, -2, 0, 1, 2, 3, 2, 1, 0, -1, -2] },
+    flat:       { name: 'Flat',         gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    bass:       { name: 'Bass',           gains: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0] },
+    bassTreble: { name: 'Bass & treble',   gains: [6, 5, 3, 1, 0, -1, -1, 0, 2, 3, 4, 5] },
+    rock:       { name: 'Rock',           gains: [5, 4, 3, 1, -1, -2, -1, 1, 3, 4, 4, 4] },
+    pop:        { name: 'Pop',           gains: [-1, 0, 2, 3, 4, 3, 1, 0, 0, 1, 1, 1] },
+    electronic: { name: 'Electronic',   gains: [6, 5, 2, 0, -2, 0, 1, 2, 3, 4, 4, 5] },
+    hiphop:     { name: 'Hip-hop',       gains: [6, 6, 4, 2, -1, -1, 1, 0, 1, 2, 2, 2] },
+    jazz:       { name: 'Jazz',          gains: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3, 3, 3] },
+    classical:  { name: 'Classical',      gains: [4, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 4] },
+    vocal:      { name: 'Vocal',         gains: [-3, -2, -1, 0, 2, 4, 5, 4, 2, 1, 0, -1] },
+    treble:     { name: 'Treble',         gains: [0, 0, 0, 0, 0, 0, 1, 3, 5, 6, 7, 7] },
+    night:      { name: 'Night',        gains: [-4, -3, -2, 0, 1, 2, 3, 2, 1, 0, -1, -2] },
   };
 
   const DEFAULT_SETTINGS = {
