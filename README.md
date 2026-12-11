@@ -65,13 +65,13 @@ extension card. EQ12 works in Chrome 116+ and other Chromium-based browsers.
 ## Usage
 
 1. Open a tab that plays audio.
-2. Click the EQ12 icon and press the power button so it shows **Вкл** (on).
+2. Click the EQ12 icon and press the power button so it shows **On**.
    It is now active in all tabs.
 3. Drag the band sliders, pick a preset, or raise the volume.
 
 The status line under the header tells you what happens in the current tab:
 green means the tab is processed. If the page's audio is protected, press
-**Включить захват** (enable capture) to process that tab through tab capture.
+**Use tab capture** to process that tab through tab capture.
 Tabs that were open before installing EQ12 need a reload.
 
 Tips:
@@ -83,7 +83,7 @@ Tips:
 - **Limiter** toggle disables the clipping protection if you prefer raw output.
 - Settings are saved automatically and shared by all tabs.
 
-> The popup interface is currently in Russian.
+> The interface follows your browser language: English or Russian.
 
 ## How it works
 
@@ -110,7 +110,7 @@ working. If the extension is disabled or updated, open pages fall back to
 flat, unboosted sound.
 
 **2. Tab-capture mode (fallback, per tab).** For those protected pages the
-popup offers **enable capture**. It uses Chrome's
+popup offers **Use tab capture**. It uses Chrome's
 [`tabCapture`](https://developer.chrome.com/docs/extensions/reference/api/tabCapture)
 API, which needs a click on that tab, and processes the stream in a hidden
 [offscreen document](https://developer.chrome.com/docs/extensions/reference/api/offscreen)
@@ -149,7 +149,7 @@ mode adds about 5 MB of memory per playing tab, tab-capture mode about 12 MB.
 |---|---|
 | Content scripts on all sites | Apply the EQ to media elements in every tab (page mode), mark media the page processes itself, and notice fullscreen on captured tabs. They do not read page content and send nothing anywhere. |
 | `storage` | Remember the on/off state, bands, preset and volume. |
-| `tabCapture` | Fallback mode for pages with protected audio, only after you click **enable capture**. |
+| `tabCapture` | Fallback mode for pages with protected audio, only after you click **Use tab capture**. |
 | `offscreen` | Run the tab-capture processing in the background after the popup closes. |
 | `activeTab` | Access only the tab you clicked the icon on. |
 
@@ -182,9 +182,18 @@ src/offscreen/           Tab-capture mode audio processing
 src/popup/               Popup UI: sliders, presets, spectrum and curve
 src/popup/fonts/         Fira Sans Condensed (SIL Open Font License, see OFL.txt)
 icons/                   Extension icons
+_locales/                Extension and popup texts (English, Russian)
+scripts/package.sh       Builds the Chrome Web Store zip into dist/
+docs/store/              Store screenshots, promo tiles and listing texts
+PRIVACY.md               Privacy policy
 ```
 
 There is no build step: the source files are loaded by Chrome as they are.
+`scripts/package.sh` only zips them for the Chrome Web Store.
+
+## Privacy
+
+EQ12 collects no data. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 
