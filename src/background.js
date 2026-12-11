@@ -92,14 +92,19 @@ async function pageFullscreen(tab, on) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg?.target === 'offscreen') return false; // адресовано offscreen-документу
+  if (msg?.target === 'offscreen') return false; // for the offscreen document
+  // Content scripts may only report about their own tab.
+  const fromPage = !sender.url?.startsWith(chrome.runtime.getURL(''));
+  if (fromPage && !['pageFullscreen', 'isCaptured'].includes(msg?.type)) return false;
 
   const handlers = {
     start: () => start(msg.tabId, msg.streamId),
     stop: () => stop(msg.tabId),
     status: () => status(msg.tabId),
     pageFullscreen: () => pageFullscreen(sender.tab, !!msg.on),
+    isCaptured: async () => ({ captured: !!(await status(sender.tab.id).catch(() => null))?.active }),
     captureEnded: async () => {
+      await setBypass(msg.tabId, false);
       const s = await status(-1).catch(() => null);
       if (s && s.tabs?.length === 0) await chrome.offscreen.closeDocument().catch(() => {});
       return { ok: true };

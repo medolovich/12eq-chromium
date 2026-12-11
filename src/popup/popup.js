@@ -22,9 +22,19 @@ const sliders = [];
 
 let saveTimer = 0;
 let applyQueued = false;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  return chrome.storage.local.set({ settings });
+}
+// Save right away when a gesture ends, so closing the popup never loses a change.
+function flushSave() {
+  if (saveTimer) save();
+}
+addEventListener('pagehide', flushSave);
 function commit() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => chrome.storage.local.set({ settings }), 150);
+  saveTimer = setTimeout(save, 150);
   if (!applyQueued) {
     applyQueued = true;
     requestAnimationFrame(() => {
@@ -72,7 +82,7 @@ function buildBands() {
       setFromY(e.clientY);
     });
     el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) setFromY(e.clientY); });
-    el.addEventListener('pointerup', () => el.classList.remove('dragging'));
+    el.addEventListener('pointerup', () => { el.classList.remove('dragging'); flushSave(); });
     el.addEventListener('dblclick', () => setGain(i, 0));
     el.addEventListener('wheel', (e) => { e.preventDefault(); setGain(i, settings.gains[i] + (e.deltaY < 0 ? 0.5 : -0.5)); }, { passive: false });
     el.addEventListener('keydown', (e) => {
@@ -149,6 +159,7 @@ els.volume.addEventListener('input', () => {
   renderVolume();
   commit();
 });
+els.volume.addEventListener('change', flushSave);
 els.volume.addEventListener('dblclick', () => { settings.volume = 100; renderVolume(); commit(); });
 
 els.eqOn.addEventListener('change', () => {
@@ -190,8 +201,9 @@ function renderPower() {
 
 els.power.addEventListener('click', async () => {
   settings.enabled = !settings.enabled;
+  if (!settings.enabled) captured = false; // turning off stops every capture
   showNotice('');
-  await chrome.storage.local.set({ settings }); // saved at once: all tabs react
+  await save(); // saved at once: all tabs react
   renderPower();
   setTimeout(refreshPageStatus, 300);
 });

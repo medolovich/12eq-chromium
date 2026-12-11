@@ -102,7 +102,12 @@ Settings live in `chrome.storage.local`; every tab listens for changes, so one
 switch and one set of sliders control all tabs and persist across restarts.
 Media that Web Audio would turn into silence is never touched: DRM-protected
 streams, cross-origin files without CORS, and elements the page already
-processes with its own Web Audio graph.
+processes with its own Web Audio graph. A tiny hook in the page's own script
+world marks such elements, and EQ12 waits 300 ms after playback starts so a
+page can set up its audio first. If a page asks for an element EQ12 already
+processes, it gets a stand-in node instead of an error, so its player keeps
+working. If the extension is disabled or updated, open pages fall back to
+flat, unboosted sound.
 
 **2. Tab-capture mode (fallback, per tab).** For those protected pages the
 popup offers **enable capture**. It uses Chrome's
@@ -133,7 +138,8 @@ Measured in Chrome, percentage of one CPU core, one tab playing audio:
 | On, all bands at 0 | ~0.3% | ~1% |
 | On, *Rock* preset, volume 250% | ~1% | ~2.5% |
 
-Silent tabs cost nothing: no audio graph is created until something plays.
+Silent tabs cost nothing: no audio graph is created until something plays,
+and a tab's audio context goes to sleep 3 seconds after its media is paused.
 The popup with its animated spectrum takes ~12% only while it is open. Page
 mode adds about 5 MB of memory per playing tab, tab-capture mode about 12 MB.
 
@@ -141,7 +147,7 @@ mode adds about 5 MB of memory per playing tab, tab-capture mode about 12 MB.
 
 | Permission | Why |
 |---|---|
-| Content script on all sites | Apply the EQ to media elements in every tab (page mode) and notice fullscreen on captured tabs. It does not read page content and sends nothing anywhere. |
+| Content scripts on all sites | Apply the EQ to media elements in every tab (page mode), mark media the page processes itself, and notice fullscreen on captured tabs. They do not read page content and send nothing anywhere. |
 | `storage` | Remember the on/off state, bands, preset and volume. |
 | `tabCapture` | Fallback mode for pages with protected audio, only after you click **enable capture**. |
 | `offscreen` | Run the tab-capture processing in the background after the popup closes. |
@@ -169,6 +175,7 @@ src/core.js              Band frequencies, presets, defaults (shared everywhere)
 src/chain.js             The audio chain: EQ bands, gain, limiter, analyser
 src/shared.js            ES-module wrapper around core.js and chain.js
 src/content/eq.js        Page mode: routes media elements through the chain
+src/content/page-hook.js Page-world hook that marks DRM and page-owned media
 src/content/fullscreen.js  Fullscreen helper for captured tabs
 src/background.js        Service worker: badge, tab capture, fullscreen fix
 src/offscreen/           Tab-capture mode audio processing

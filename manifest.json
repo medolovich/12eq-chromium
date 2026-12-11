@@ -37,6 +37,18 @@
         "<all_urls>"
       ],
       "js": [
+        "src/content/page-hook.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
         "src/core.js",
         "src/chain.js",
         "src/content/eq.js",
