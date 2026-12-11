@@ -65,13 +65,35 @@ async function status(tabId) {
   return toOffscreen({ type: 'status', tabId });
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+// Page fullscreen on a captured tab only fills the tab area, so switch the
+// whole window to fullscreen and restore its previous state afterwards.
+async function pageFullscreen(tab, on) {
+  if (!tab) return { ok: false };
+  const st = await status(tab.id).catch(() => null);
+  const key = `winState:${tab.windowId}`;
+  if (on) {
+    if (!st?.active) return { ok: true };
+    const win = await chrome.windows.get(tab.windowId);
+    if (win.state === 'fullscreen') return { ok: true };
+    await chrome.storage.session.set({ [key]: win.state });
+    await chrome.windows.update(tab.windowId, { state: 'fullscreen' });
+  } else {
+    const { [key]: prev } = await chrome.storage.session.get(key);
+    if (!prev) return { ok: true };
+    await chrome.storage.session.remove(key);
+    await chrome.windows.update(tab.windowId, { state: prev });
+  }
+  return { ok: true };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.target === 'offscreen') return false; // адресовано offscreen-документу
 
   const handlers = {
     start: () => start(msg.tabId, msg.streamId),
     stop: () => stop(msg.tabId),
     status: () => status(msg.tabId),
+    pageFullscreen: () => pageFullscreen(sender.tab, !!msg.on),
     captureEnded: async () => {
       await setBadge(msg.tabId, false);
       const s = await status(-1).catch(() => null);
