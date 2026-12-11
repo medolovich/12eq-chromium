@@ -180,6 +180,7 @@ src/content/fullscreen.js  Fullscreen helper for captured tabs
 src/background.js        Service worker: badge, tab capture, fullscreen fix
 src/offscreen/           Tab-capture mode audio processing
 src/popup/               Popup UI: sliders, presets, spectrum and curve
+src/popup/fonts/         Fira Sans Condensed (SIL Open Font License, see OFL.txt)
 icons/                   Extension icons
 ```
 

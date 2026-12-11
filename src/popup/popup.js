@@ -4,7 +4,7 @@ import {
 } from '../shared.js';
 
 const $ = (id) => document.getElementById(id);
-const app = document.querySelector('.app');
+const app = document.querySelector('.plate');
 const els = {
   power: $('power'), powerLabel: $('powerLabel'), tabTitle: $('tabTitle'), notice: $('notice'),
   tabbar: $('tabbar'), tabText: $('tabText'), captureBtn: $('captureBtn'),
@@ -123,9 +123,12 @@ function buildPresets() {
   for (const [key, p] of Object.entries(PRESETS)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'chip';
+    b.className = 'key chip';
     b.dataset.key = key;
-    b.textContent = p.name;
+    const led = document.createElement('span');
+    led.className = 'led';
+    led.setAttribute('aria-hidden', 'true');
+    b.append(led, p.name);
     b.addEventListener('click', () => {
       settings.gains = p.gains.slice();
       settings.preset = key;
@@ -139,7 +142,12 @@ function buildPresets() {
 }
 
 function renderPresets() {
-  els.presets.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.dataset.key === settings.preset));
+  els.presets.querySelectorAll('.chip').forEach((c) => {
+    const on = c.dataset.key === settings.preset;
+    c.classList.toggle('active', on);
+    c.classList.toggle('is-down', on);
+    c.setAttribute('aria-pressed', String(on));
+  });
 }
 
 // ---------- Громкость и переключатели ----------
@@ -218,7 +226,9 @@ function renderTabState() {
   let button = null;
 
   if (!settings.enabled || !tab) {
-    bar.hidden = true;
+    bar.className = 'display-status';
+    els.tabText.textContent = settings.enabled ? '' : 'Выключено на всех вкладках.';
+    btn.hidden = true;
     return;
   }
   if (tab.url && RESTRICTED.test(tab.url)) {
@@ -248,8 +258,7 @@ function renderTabState() {
     text = 'Подключится автоматически, когда на странице заиграет звук.';
   }
 
-  bar.hidden = false;
-  bar.className = `tabbar ${kind}`;
+  bar.className = `display-status ${kind}`;
   els.tabText.textContent = text;
   btn.hidden = !button;
   if (button) btn.textContent = button;
@@ -344,16 +353,20 @@ function responseDb() {
 const xOf = (freq) => (Math.log(freq / 20) / Math.log(1000)) * W;
 const yOf = (db) => H / 2 - (clamp(db, -14, 14) / 12) * (H / 2 - 7 * DPR);
 
+// VFD (vacuum fluorescent display) look: phosphor on dark glass.
+const PHOSPHOR = '125,249,211';
+
 function renderLayer() {
   const c = lctx;
   c.clearRect(0, 0, W, H);
   c.lineWidth = DPR;
-  c.strokeStyle = 'rgba(255,255,255,0.05)';
+  c.strokeStyle = `rgba(${PHOSPHOR},0.07)`;
   c.beginPath();
   BANDS.forEach((f) => { const x = Math.round(xOf(f)) + 0.5; c.moveTo(x, 0); c.lineTo(x, H); });
+  [-6, 6].forEach((db) => { const y = Math.round(yOf(db)) + 0.5; c.moveTo(0, y); c.lineTo(W, y); });
   c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,0.1)';
-  c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
+  c.strokeStyle = `rgba(${PHOSPHOR},0.18)`;
+  c.beginPath(); c.moveTo(0, Math.round(H / 2) + 0.5); c.lineTo(W, Math.round(H / 2) + 0.5); c.stroke();
 
   const db = responseDb();
   const path = new Path2D();
@@ -364,36 +377,29 @@ function renderLayer() {
   }
   const area = new Path2D(path);
   area.lineTo(W, H / 2); area.lineTo(0, H / 2); area.closePath();
-  const areaGrad = c.createLinearGradient(0, 0, 0, H);
-  areaGrad.addColorStop(0, 'rgba(124,92,255,0.25)');
-  areaGrad.addColorStop(0.5, 'rgba(124,92,255,0.02)');
-  areaGrad.addColorStop(1, 'rgba(124,92,255,0.25)');
-  c.fillStyle = areaGrad;
+  c.fillStyle = `rgba(${PHOSPHOR},0.08)`;
   c.fill(area);
 
-  const lineGrad = c.createLinearGradient(0, 0, W, 0);
-  lineGrad.addColorStop(0, '#22d3ee');
-  lineGrad.addColorStop(1, '#7c5cff');
-  c.strokeStyle = lineGrad;
+  const live = settings.eqOn;
+  c.strokeStyle = `rgba(${PHOSPHOR},${live ? 1 : 0.4})`;
   c.lineWidth = 2 * DPR;
-  c.shadowColor = 'rgba(124,92,255,0.8)';
-  c.shadowBlur = 8 * DPR; // тень считается один раз на изменение, а не каждый кадр
+  c.shadowColor = `rgba(${PHOSPHOR},0.9)`;
+  c.shadowBlur = live ? 8 * DPR : 0; // the glow is drawn once per change, not per frame
   c.stroke(path);
   c.shadowBlur = 0;
 
   BANDS.forEach((f, i) => {
     const k = Math.round((Math.log(f / 20) / Math.log(1000)) * (CURVE_POINTS - 1));
-    c.beginPath();
-    c.arc(xOf(f), yOf(db[k]), 2.5 * DPR, 0, Math.PI * 2);
-    c.fillStyle = settings.gains[i] !== 0 && settings.eqOn ? '#fff' : 'rgba(255,255,255,0.35)';
-    c.fill();
+    const moved = settings.gains[i] !== 0 && live;
+    c.fillStyle = moved ? `rgb(${PHOSPHOR})` : `rgba(${PHOSPHOR},0.35)`;
+    const r = (moved ? 3 : 2) * DPR;
+    c.fillRect(xOf(f) - r, yOf(db[k]) - r, r * 2, r * 2);
   });
   layerDirty = false;
 }
 
-const barGrad = g2d.createLinearGradient(0, H, 0, 0);
-barGrad.addColorStop(0, 'rgba(124,92,255,0.05)');
-barGrad.addColorStop(1, 'rgba(34,211,238,0.35)');
+const SEG = 3 * DPR; // segment height of the spectrum bars
+const SEG_GAP = DPR;
 
 function draw() {
   drawQueued = false;
@@ -401,11 +407,13 @@ function draw() {
   g2d.clearRect(0, 0, W, H);
 
   const bw = W / BINS;
-  g2d.fillStyle = barGrad;
+  g2d.fillStyle = `rgba(${PHOSPHOR},0.28)`;
   g2d.beginPath();
   for (let b = 0; b < BINS; b++) {
-    const h = peaks[b] * H;
-    if (h >= 1) g2d.rect(Math.round(b * bw + DPR), H - h, Math.max(1, Math.round(bw - 2 * DPR)), h);
+    const segs = Math.floor((peaks[b] * H) / (SEG + SEG_GAP));
+    const x = Math.round(b * bw + DPR);
+    const w = Math.max(1, Math.round(bw - 2 * DPR));
+    for (let k = 0; k < segs; k++) g2d.rect(x, H - (k + 1) * (SEG + SEG_GAP), w, SEG);
   }
   g2d.fill();
   g2d.drawImage(layer, 0, 0);

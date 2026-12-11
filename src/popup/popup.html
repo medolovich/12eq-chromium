@@ -2,62 +2,61 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>EQ12</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="app">
+  <main class="plate">
     <header class="top">
       <div class="brand">
-        <img src="../../icons/icon48.png" alt="" width="28" height="28">
-        <div>
-          <div class="brand-name">EQ12</div>
-          <div class="tab-title" id="tabTitle">—</div>
-        </div>
+        <span class="wordmark">EQ12</span>
+        <span class="tab-title" id="tabTitle">—</span>
       </div>
-      <button class="power" id="power" type="button" aria-pressed="false" title="Включить на всех вкладках">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <button class="key power" id="power" type="button" aria-pressed="false" title="Включить на всех вкладках">
+        <span class="led" aria-hidden="true"></span>
         <span id="powerLabel">Выкл</span>
       </button>
     </header>
 
-    <div class="tabbar" id="tabbar" hidden>
-      <span class="tabbar-dot" id="tabDot"></span>
-      <span class="tabbar-text" id="tabText"></span>
-      <button class="tabbar-btn" id="captureBtn" type="button" hidden></button>
-    </div>
-
-    <div class="notice" id="notice" hidden></div>
-
-    <section class="card viz">
+    <section class="display" aria-label="Спектр и кривая эквалайзера">
       <canvas id="viz"></canvas>
-      <div class="db-grid" aria-hidden="true"><span>+12</span><span>0</span><span>−12</span></div>
+      <div class="display-status" id="tabbar">
+        <span class="status-dot" id="tabDot" aria-hidden="true"></span>
+        <span class="status-text" id="tabText" role="status"></span>
+        <button class="status-btn" id="captureBtn" type="button" hidden></button>
+      </div>
     </section>
 
-    <section class="card bands" id="bands" aria-label="Полосы эквалайзера"></section>
+    <div class="notice" id="notice" role="alert" hidden></div>
+
+    <section class="bank" aria-label="Полосы эквалайзера">
+      <div class="scale" aria-hidden="true">
+        <span style="--y: 0">+12</span><span style="--y: .25">+6</span><span style="--y: .5">0</span><span style="--y: .75">−6</span><span style="--y: 1">−12</span>
+      </div>
+      <div class="bands" id="bands"></div>
+    </section>
 
     <section class="presets" id="presets" aria-label="Пресеты"></section>
 
-    <section class="card bottom">
+    <section class="output">
       <div class="volume">
-        <div class="volume-head">
-          <span class="label">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            Громкость
-          </span>
-          <span class="volume-value" id="volumeValue">100%</span>
+        <label class="volume-label" for="volume">Громкость</label>
+        <span class="volume-value" id="volumeValue">100%</span>
+        <div class="volume-slot">
+          <input type="range" id="volume" min="0" max="400" step="5" value="100">
+          <div class="volume-marks" aria-hidden="true">
+            <span>0</span><span>100</span><span>200</span><span>300</span><span>400</span>
+          </div>
         </div>
-        <input type="range" id="volume" min="0" max="400" step="5" value="100" aria-label="Громкость">
-        <div class="volume-marks"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span></div>
       </div>
-      <div class="toggles">
-        <label class="switch"><input type="checkbox" id="eqOn" checked><span class="slider"></span>Эквалайзер</label>
-        <label class="switch" title="Защищает от хрипа при сильном усилении"><input type="checkbox" id="limiter" checked><span class="slider"></span>Лимитер</label>
-        <button class="ghost" id="reset" type="button">Сбросить</button>
+      <div class="keys">
+        <label class="key toggle"><input type="checkbox" id="eqOn" checked><span class="led slider" aria-hidden="true"></span>Эквалайзер</label>
+        <label class="key toggle" title="Не даёт звуку хрипеть при сильном усилении"><input type="checkbox" id="limiter" checked><span class="led slider" aria-hidden="true"></span>Лимитер</label>
+        <button class="key" id="reset" type="button">Сбросить</button>
       </div>
     </section>
-  </div>
+  </main>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
