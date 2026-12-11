@@ -2,9 +2,11 @@
 import { BANDS, Q, filterTypeFor, sanitizeSettings } from '../shared.js';
 
 const SMOOTH = 0.03; // сек, плавное изменение параметров без щелчков
+const PRUNE_DELAY = 250; // мс: через сколько убирать из цепочки затихшие узлы
+const TAP_IDLE = 1000; // мс: отключать анализатор, если попап не запрашивает спектр
 
 let ctx = null;
-const chains = new Map(); // tabId -> { stream, source, filters, gain, limiter, analyser }
+const chains = new Map(); // tabId -> chain
 
 function audioContext() {
   if (!ctx) ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -24,7 +26,8 @@ async function startCapture(tabId, streamId, settings) {
   const ac = audioContext();
   if (ac.state === 'suspended') await ac.resume();
 
-  const source = ac.createMediaStreamSource(stream);
+  // Узлы создаются один раз, но в цепочку попадают только нужные:
+  // полоса на 0 дБ ничего не меняет, поэтому её не обсчитываем вовсе.
   const filters = BANDS.map((freq, i) => {
     const f = ac.createBiquadFilter();
     f.type = filterTypeFor(i);
@@ -33,61 +36,97 @@ async function startCapture(tabId, streamId, settings) {
     f.gain.value = 0;
     return f;
   });
-  const gain = ac.createGain();
   const limiter = ac.createDynamicsCompressor();
   limiter.threshold.value = -1;
   limiter.knee.value = 0;
   limiter.ratio.value = 20;
   limiter.attack.value = 0.002;
   limiter.release.value = 0.12;
-  const analyser = ac.createAnalyser();
-  analyser.fftSize = 2048;
-  analyser.smoothingTimeConstant = 0.8;
-  analyser.minDecibels = -90;
-  analyser.maxDecibels = -10;
 
-  source.connect(filters[0]);
-  for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i + 1]);
-  filters[filters.length - 1].connect(gain);
-
-  const chain = { stream, source, filters, gain, limiter, analyser, limiterOn: null };
+  const chain = {
+    stream,
+    source: ac.createMediaStreamSource(stream),
+    filters,
+    gain: ac.createGain(),
+    limiter,
+    analyser: null,
+    route: null, // ключ текущей цепочки
+    routeFilters: [],
+    tail: null, // последний узел, идущий в destination
+    pruneTimer: 0,
+    tapTimer: 0,
+    settings: null,
+  };
   chains.set(tabId, chain);
   applySettings(chain, settings, true);
-  analyser.connect(ac.destination);
 
   // Вкладку закрыли — поток завершился.
   stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => stopCapture(tabId, true)));
 }
 
+// Какие узлы реально нужны при данных настройках.
+function neededNodes(chain, s) {
+  const filters = s.eqOn ? chain.filters.filter((_, i) => s.gains[i] !== 0) : [];
+  const louder = s.volume > 100 || (s.eqOn && s.gains.some((g) => g > 0));
+  return { filters, limiter: s.limiter && louder };
+}
+
+function rewire(chain, filters, useLimiter) {
+  const nodes = [chain.source, ...filters, chain.gain];
+  if (useLimiter) nodes.push(chain.limiter);
+  const key = filters.map((f) => f.frequency.value).join(',') + ':' + useLimiter;
+  if (key === chain.route) return;
+
+  // Все переключения в одной задаче — аудиопоток увидит их разом.
+  chain.source.disconnect();
+  chain.filters.forEach((f) => f.disconnect());
+  chain.gain.disconnect();
+  chain.limiter.disconnect();
+  for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);
+  const tail = nodes[nodes.length - 1];
+  tail.connect(audioContext().destination);
+  if (chain.analyser) tail.connect(chain.analyser);
+  chain.tail = tail;
+  chain.route = key;
+  chain.routeFilters = filters;
+}
+
 function applySettings(chain, raw, immediate = false) {
   const s = sanitizeSettings(raw);
+  chain.settings = s;
   const now = audioContext().currentTime;
   const set = (param, value) => {
     if (immediate) param.value = value;
     else param.setTargetAtTime(value, now, SMOOTH);
   };
+
+  const need = neededNodes(chain, s);
+  if (immediate) {
+    rewire(chain, need.filters, need.limiter);
+  } else {
+    // Новые узлы добавляем сразу (на 0 дБ они прозрачны и плавно выйдут на нужное
+    // усиление), а лишние убираем, когда их усиление уже плавно опустилось до нуля.
+    const union = chain.filters.filter((f) => chain.routeFilters.includes(f) || need.filters.includes(f));
+    rewire(chain, union, need.limiter || chain.tail === chain.limiter);
+    clearTimeout(chain.pruneTimer);
+    chain.pruneTimer = setTimeout(() => {
+      const n = neededNodes(chain, chain.settings);
+      rewire(chain, n.filters, n.limiter);
+    }, PRUNE_DELAY);
+  }
+
   chain.filters.forEach((f, i) => set(f.gain, s.eqOn ? s.gains[i] : 0));
   set(chain.gain.gain, s.volume / 100);
-
-  if (chain.limiterOn !== s.limiter) {
-    chain.gain.disconnect();
-    chain.limiter.disconnect();
-    if (s.limiter) {
-      chain.gain.connect(chain.limiter);
-      chain.limiter.connect(chain.analyser);
-    } else {
-      chain.gain.connect(chain.analyser);
-    }
-    chain.limiterOn = s.limiter;
-  }
 }
 
 function stopCapture(tabId, notify = false) {
   const chain = chains.get(tabId);
   if (!chain) return;
   chains.delete(tabId);
+  clearTimeout(chain.pruneTimer);
+  clearTimeout(chain.tapTimer);
   chain.stream.getTracks().forEach((t) => t.stop());
-  try { chain.source.disconnect(); chain.analyser.disconnect(); } catch (_) { /* уже отключено */ }
+  try { chain.source.disconnect(); chain.tail.disconnect(); } catch (_) { /* уже отключено */ }
   if (notify) chrome.runtime.sendMessage({ type: 'captureEnded', tabId }).catch(() => {});
   if (chains.size === 0 && ctx) {
     ctx.close();
@@ -95,11 +134,30 @@ function stopCapture(tabId, notify = false) {
   }
 }
 
+// Анализатор подключается только пока открыт попап и просит спектр.
+function ensureTap(chain) {
+  if (!chain.analyser) {
+    const a = audioContext().createAnalyser();
+    a.fftSize = 2048;
+    a.smoothingTimeConstant = 0.75;
+    a.minDecibels = -90;
+    a.maxDecibels = -10;
+    chain.analyser = a;
+    chain.tail.connect(a);
+  }
+  clearTimeout(chain.tapTimer);
+  chain.tapTimer = setTimeout(() => {
+    try { chain.tail.disconnect(chain.analyser); } catch (_) { /* уже отключено */ }
+    chain.analyser = null;
+  }, TAP_IDLE);
+  return chain.analyser;
+}
+
 const freqBuf = new Uint8Array(1024);
 function spectrum(tabId, bins) {
   const chain = chains.get(tabId);
   if (!chain) return null;
-  chain.analyser.getByteFrequencyData(freqBuf);
+  ensureTap(chain).getByteFrequencyData(freqBuf);
   // Логарифмическая раскладка 20 Гц .. 20 кГц по `bins` столбикам.
   const nyquist = audioContext().sampleRate / 2;
   const out = new Array(bins);

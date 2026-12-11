@@ -30,7 +30,7 @@ function commit() {
       chrome.runtime.sendMessage({ target: 'offscreen', type: 'apply', settings }).catch(() => {});
     });
   }
-  drawCurveCache = null;
+  invalidateCurve();
 }
 
 function detectPreset() {
@@ -179,6 +179,7 @@ function renderPower() {
   els.power.setAttribute('aria-pressed', String(active));
   els.powerLabel.textContent = active ? 'Вкл' : 'Выкл';
   els.power.title = active ? 'Выключить для этой вкладки' : 'Включить для этой вкладки';
+  startSpectrum();
 }
 
 els.power.addEventListener('click', async () => {
@@ -214,14 +215,23 @@ function humanError(e) {
 }
 
 // ---------- Визуализация: спектр + кривая АЧХ ----------
+// Экономный режим: кривая рисуется в отдельный слой только при изменении настроек,
+// спектр — не чаще 30 раз в секунду и только когда эквалайзер включён, есть звук
+// и окно видно. В остальное время холст не перерисовывается вовсе.
 
-const W = els.viz.width;
-const H = els.viz.height;
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const rect = els.viz.getBoundingClientRect();
+const W = (els.viz.width = Math.round(rect.width * DPR));
+const H = (els.viz.height = Math.round(rect.height * DPR));
 const g2d = els.viz.getContext('2d');
-const BINS = 64;
+const layer = new OffscreenCanvas(W, H);
+const lctx = layer.getContext('2d');
+const BINS = 48;
+const FRAME_MS = 40; // 25 кадров/с — глазу хватает
+const IDLE_MS = 250; // в тишине опрашиваем редко
 const peaks = new Float32Array(BINS);
-let spectrum = null;
-let drawCurveCache = null;
+let layerDirty = true;
+let drawQueued = false;
 
 const curveCtx = new OfflineAudioContext(1, 1, 48000);
 const curveFilters = BANDS.map((f, i) => {
@@ -229,15 +239,17 @@ const curveFilters = BANDS.map((f, i) => {
   n.type = filterTypeFor(i); n.frequency.value = f; n.Q.value = Q;
   return n;
 });
-const CURVE_POINTS = 260;
+const CURVE_POINTS = 160;
 const curveFreqs = new Float32Array(CURVE_POINTS).map((_, i) => 20 * Math.pow(1000, i / (CURVE_POINTS - 1)));
 
 function responseDb() {
   const mag = new Float32Array(CURVE_POINTS);
   const phase = new Float32Array(CURVE_POINTS);
-  const total = new Float32Array(CURVE_POINTS).fill(0);
+  const total = new Float32Array(CURVE_POINTS);
   curveFilters.forEach((f, i) => {
-    f.gain.value = settings.eqOn ? settings.gains[i] : 0;
+    const g = settings.eqOn ? settings.gains[i] : 0;
+    if (g === 0) return;
+    f.gain.value = g;
     f.getFrequencyResponse(curveFreqs, mag, phase);
     for (let k = 0; k < CURVE_POINTS; k++) total[k] += 20 * Math.log10(mag[k]);
   });
@@ -245,83 +257,113 @@ function responseDb() {
 }
 
 const xOf = (freq) => (Math.log(freq / 20) / Math.log(1000)) * W;
-const yOf = (db) => H / 2 - (clamp(db, -14, 14) / 12) * (H / 2 - 14);
+const yOf = (db) => H / 2 - (clamp(db, -14, 14) / 12) * (H / 2 - 7 * DPR);
 
-function draw() {
-  g2d.clearRect(0, 0, W, H);
+function renderLayer() {
+  const c = lctx;
+  c.clearRect(0, 0, W, H);
+  c.lineWidth = DPR;
+  c.strokeStyle = 'rgba(255,255,255,0.05)';
+  c.beginPath();
+  BANDS.forEach((f) => { const x = Math.round(xOf(f)) + 0.5; c.moveTo(x, 0); c.lineTo(x, H); });
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.1)';
+  c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
 
-  // Сетка
-  g2d.strokeStyle = 'rgba(255,255,255,0.05)';
-  g2d.lineWidth = 2;
-  BANDS.forEach((f) => { const x = xOf(f); g2d.beginPath(); g2d.moveTo(x, 0); g2d.lineTo(x, H); g2d.stroke(); });
-  g2d.strokeStyle = 'rgba(255,255,255,0.1)';
-  g2d.beginPath(); g2d.moveTo(0, H / 2); g2d.lineTo(W, H / 2); g2d.stroke();
-
-  // Спектр
-  const bw = W / BINS;
-  const barGrad = g2d.createLinearGradient(0, H, 0, 0);
-  barGrad.addColorStop(0, 'rgba(124,92,255,0.05)');
-  barGrad.addColorStop(1, 'rgba(34,211,238,0.35)');
-  g2d.fillStyle = barGrad;
-  for (let b = 0; b < BINS; b++) {
-    const v = spectrum ? spectrum[b] / 255 : 0;
-    peaks[b] = Math.max(v, peaks[b] * 0.94);
-    const h = peaks[b] * H;
-    g2d.beginPath();
-    g2d.roundRect(b * bw + 2, H - h, bw - 4, h, 3);
-    g2d.fill();
-  }
-
-  // Кривая АЧХ
-  if (!drawCurveCache) drawCurveCache = responseDb();
-  const db = drawCurveCache;
-  g2d.beginPath();
+  const db = responseDb();
+  const path = new Path2D();
   for (let k = 0; k < CURVE_POINTS; k++) {
     const x = (k / (CURVE_POINTS - 1)) * W;
     const y = yOf(db[k]);
-    k ? g2d.lineTo(x, y) : g2d.moveTo(x, y);
+    k ? path.lineTo(x, y) : path.moveTo(x, y);
   }
-  const lineGrad = g2d.createLinearGradient(0, 0, W, 0);
-  lineGrad.addColorStop(0, '#22d3ee');
-  lineGrad.addColorStop(1, '#7c5cff');
-  g2d.strokeStyle = lineGrad;
-  g2d.lineWidth = 4;
-  g2d.shadowColor = 'rgba(124,92,255,0.8)';
-  g2d.shadowBlur = 16;
-  g2d.stroke();
-  g2d.shadowBlur = 0;
-
-  g2d.lineTo(W, H / 2); g2d.lineTo(0, H / 2); g2d.closePath();
-  const areaGrad = g2d.createLinearGradient(0, 0, 0, H);
+  const area = new Path2D(path);
+  area.lineTo(W, H / 2); area.lineTo(0, H / 2); area.closePath();
+  const areaGrad = c.createLinearGradient(0, 0, 0, H);
   areaGrad.addColorStop(0, 'rgba(124,92,255,0.25)');
   areaGrad.addColorStop(0.5, 'rgba(124,92,255,0.02)');
   areaGrad.addColorStop(1, 'rgba(124,92,255,0.25)');
-  g2d.fillStyle = areaGrad;
-  g2d.fill();
+  c.fillStyle = areaGrad;
+  c.fill(area);
 
-  // Точки полос
+  const lineGrad = c.createLinearGradient(0, 0, W, 0);
+  lineGrad.addColorStop(0, '#22d3ee');
+  lineGrad.addColorStop(1, '#7c5cff');
+  c.strokeStyle = lineGrad;
+  c.lineWidth = 2 * DPR;
+  c.shadowColor = 'rgba(124,92,255,0.8)';
+  c.shadowBlur = 8 * DPR; // тень считается один раз на изменение, а не каждый кадр
+  c.stroke(path);
+  c.shadowBlur = 0;
+
   BANDS.forEach((f, i) => {
     const k = Math.round((Math.log(f / 20) / Math.log(1000)) * (CURVE_POINTS - 1));
-    g2d.beginPath();
-    g2d.arc(xOf(f), yOf(db[k]), 5, 0, Math.PI * 2);
-    g2d.fillStyle = settings.gains[i] !== 0 && settings.eqOn ? '#fff' : 'rgba(255,255,255,0.35)';
-    g2d.fill();
+    c.beginPath();
+    c.arc(xOf(f), yOf(db[k]), 2.5 * DPR, 0, Math.PI * 2);
+    c.fillStyle = settings.gains[i] !== 0 && settings.eqOn ? '#fff' : 'rgba(255,255,255,0.35)';
+    c.fill();
   });
-
-  requestAnimationFrame(draw);
+  layerDirty = false;
 }
 
-let polling = false;
-async function pollSpectrum() {
-  if (polling || !active || !tab) { spectrum = null; return; }
-  polling = true;
+const barGrad = g2d.createLinearGradient(0, H, 0, 0);
+barGrad.addColorStop(0, 'rgba(124,92,255,0.05)');
+barGrad.addColorStop(1, 'rgba(34,211,238,0.35)');
+
+function draw() {
+  drawQueued = false;
+  if (layerDirty) renderLayer();
+  g2d.clearRect(0, 0, W, H);
+
+  const bw = W / BINS;
+  g2d.fillStyle = barGrad;
+  g2d.beginPath();
+  for (let b = 0; b < BINS; b++) {
+    const h = peaks[b] * H;
+    if (h >= 1) g2d.rect(Math.round(b * bw + DPR), H - h, Math.max(1, Math.round(bw - 2 * DPR)), h);
+  }
+  g2d.fill();
+  g2d.drawImage(layer, 0, 0);
+}
+
+function invalidate() {
+  if (!drawQueued) { drawQueued = true; requestAnimationFrame(draw); }
+}
+
+function invalidateCurve() {
+  layerDirty = true;
+  invalidate();
+}
+
+// Опрос спектра: цикл на setTimeout, который сам останавливается.
+let specTimer = 0;
+function startSpectrum() {
+  if (!specTimer && active && !document.hidden) specTimer = setTimeout(spectrumTick, 0);
+}
+async function spectrumTick() {
+  let data = null;
   try {
     const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'spectrum', tabId: tab.id, bins: BINS });
-    spectrum = res?.data || null;
-  } catch (_) { spectrum = null; }
-  polling = false;
+    data = res?.data || null;
+  } catch (_) { /* offscreen-документа нет */ }
+
+  let moving = false;
+  let silent = true;
+  for (let b = 0; b < BINS; b++) {
+    const v = data ? data[b] / 255 : 0;
+    if (v > 0) silent = false;
+    const p = Math.max(v, peaks[b] * 0.85);
+    const next = p < 0.004 ? 0 : p;
+    if (next !== peaks[b]) moving = true;
+    peaks[b] = next;
+  }
+  if (moving) invalidate(); // тишина — холст не трогаем
+
+  specTimer = 0;
+  if (active && !document.hidden) specTimer = setTimeout(spectrumTick, silent && !moving ? IDLE_MS : FRAME_MS);
+  else if (peaks.some((p) => p > 0)) { peaks.fill(0); invalidate(); }
 }
-setInterval(pollSpectrum, 33);
+document.addEventListener('visibilitychange', startSpectrum);
 
 // ---------- Старт ----------
 
@@ -332,7 +374,7 @@ async function init() {
   settings = sanitizeSettings(stored);
   detectPreset();
   renderAll();
-  requestAnimationFrame(draw);
+  invalidateCurve();
 
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   els.tabTitle.textContent = tab?.title || tab?.url || '—';
