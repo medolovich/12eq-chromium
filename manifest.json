@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "EQ12 — эквалайзер и усилитель громкости",
   "short_name": "EQ12",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "12-полосный эквалайзер для звука вкладки с усилением громкости до 400%.",
   "minimum_chrome_version": "116",
   "permissions": [

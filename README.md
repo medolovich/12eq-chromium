@@ -22,14 +22,18 @@ audio software.
   Hip-hop, Jazz, Classical, Vocal, Treble and Night mode.
 - **See what you hear.** A live spectrum analyzer and the exact frequency
   response curve of your settings are drawn in real time.
-- **Per-tab control.** Turn it on only where you need it. Other tabs and other
-  apps are not affected. An `ON` badge on the icon shows where it is active.
-- **Feather-light.** Zero processes when off, about 1–2.5% of one CPU core when
-  on. Idle bands are skipped entirely (details below).
+- **One switch for every tab.** Turn EQ12 on once and every tab that plays
+  audio uses the same sound, including tabs you open later. Turn it off and
+  everything is back to normal. An `ON` badge on the icon shows the state.
+- **Remembers everything.** The on/off state, bands, preset and volume survive
+  browser restarts.
+- **Feather-light.** About 0.3–1% of one CPU core per playing tab, nothing at
+  all in silent tabs. Idle bands are skipped entirely (details below).
 - **Private by design.** No accounts, no analytics, no network requests. Audio
   is processed locally and never leaves your computer.
-- **Fullscreen just works.** Videos (e.g. YouTube) go truly fullscreen even
-  while the equalizer is active.
+- **Works with protected players too.** For DRM-protected services (e.g.
+  Spotify Web, Netflix) one click enables a tab-capture fallback, and
+  fullscreen video still fills the screen.
 
 ## Who it is for
 
@@ -62,7 +66,13 @@ extension card. EQ12 works in Chrome 116+ and other Chromium-based browsers.
 
 1. Open a tab that plays audio.
 2. Click the EQ12 icon and press the power button so it shows **Вкл** (on).
+   It is now active in all tabs.
 3. Drag the band sliders, pick a preset, or raise the volume.
+
+The status line under the header tells you what happens in the current tab:
+green means the tab is processed. If the page's audio is protected, press
+**Включить захват** (enable capture) to process that tab through tab capture.
+Tabs that were open before installing EQ12 need a reload.
 
 Tips:
 
@@ -71,31 +81,41 @@ Tips:
 - Double-click the volume slider to return to 100%.
 - **Equalizer** toggle bypasses all bands to compare with the original sound.
 - **Limiter** toggle disables the clipping protection if you prefer raw output.
-- Settings are saved automatically and shared by all tabs. The power state is
-  per tab.
+- Settings are saved automatically and shared by all tabs.
 
 > The popup interface is currently in Russian.
 
 ## How it works
 
+EQ12 has two ways to reach a tab's audio and picks the lightest one.
+
+**1. Page mode (default, all tabs).** A small content script waits until a
+`<video>` or `<audio>` element starts playing and, only if EQ12 is on, routes it
+through a Web Audio graph inside that page:
+
 ```
- tab audio ──► tabCapture stream ──► offscreen document (Web Audio API)
-                                         │
-     source ─► [active EQ bands] ─► gain (0–400%) ─► [limiter] ─► speakers
-                                                         └─► analyser (only while the popup is open)
+ <video>/<audio> ─► [active EQ bands] ─► gain (0–400%) ─► [limiter] ─► speakers
+                                                              └─► analyser (only while the popup is open)
 ```
 
-1. When you switch EQ12 on, the popup asks Chrome's
-   [`tabCapture`](https://developer.chrome.com/docs/extensions/reference/api/tabCapture)
-   API for that tab's audio stream.
-2. A hidden [offscreen document](https://developer.chrome.com/docs/extensions/reference/api/offscreen)
-   runs a Web Audio graph: a low-shelf filter, ten peaking filters and a
-   high-shelf filter, followed by a gain node and a dynamics-compressor limiter.
-   The processed audio is played back to your output device.
-3. The popup sends setting changes to the graph; parameters glide over ~30 ms
-   so there are no clicks.
-4. When you switch it off on every tab, the offscreen document is closed and no
-   extension code keeps running.
+Settings live in `chrome.storage.local`; every tab listens for changes, so one
+switch and one set of sliders control all tabs and persist across restarts.
+Media that Web Audio would turn into silence is never touched: DRM-protected
+streams, cross-origin files without CORS, and elements the page already
+processes with its own Web Audio graph.
+
+**2. Tab-capture mode (fallback, per tab).** For those protected pages the
+popup offers **enable capture**. It uses Chrome's
+[`tabCapture`](https://developer.chrome.com/docs/extensions/reference/api/tabCapture)
+API, which needs a click on that tab, and processes the stream in a hidden
+[offscreen document](https://developer.chrome.com/docs/extensions/reference/api/offscreen)
+with the same audio chain. Chrome keeps fullscreen video inside the window for
+captured tabs, so EQ12 switches the whole window to fullscreen for you. Turning
+the global switch off stops all captures and closes the offscreen document.
+
+The EQ itself is a low-shelf filter, ten peaking filters and a high-shelf
+filter followed by a gain node and a dynamics-compressor limiter. Parameter
+changes glide over ~30 ms, so there are no clicks.
 
 ### Performance
 
@@ -105,45 +125,54 @@ get louder than the original. The spectrum analyzer is connected only while the
 popup is open and polls 25 times per second, less often during silence. The
 response curve is redrawn only when settings change.
 
-Measured in Chrome, percentage of one CPU core:
+Measured in Chrome, percentage of one CPU core, one tab playing audio:
 
-| State | CPU |
-|---|---|
-| Off | 0% (no processes) |
-| On, all bands at 0 | ~1% |
-| On, *Rock* preset, volume 250% | ~2.5% |
-| Popup open with animated spectrum | ~12% (only while it is open) |
+| State | Page mode | Tab-capture mode |
+|---|---|---|
+| Off | 0% | 0% (no processes) |
+| On, all bands at 0 | ~0.3% | ~1% |
+| On, *Rock* preset, volume 250% | ~1% | ~2.5% |
 
-An active equalizer adds roughly 12 MB of memory.
+Silent tabs cost nothing: no audio graph is created until something plays.
+The popup with its animated spectrum takes ~12% only while it is open. Page
+mode adds about 5 MB of memory per playing tab, tab-capture mode about 12 MB.
 
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| `tabCapture` | Read the audio of the tab you switch EQ12 on for. |
-| `offscreen` | Run the audio processing in the background after the popup closes. |
-| `storage` | Remember your bands, preset and volume. |
+| Content script on all sites | Apply the EQ to media elements in every tab (page mode) and notice fullscreen on captured tabs. It does not read page content and sends nothing anywhere. |
+| `storage` | Remember the on/off state, bands, preset and volume. |
+| `tabCapture` | Fallback mode for pages with protected audio, only after you click **enable capture**. |
+| `offscreen` | Run the tab-capture processing in the background after the popup closes. |
 | `activeTab` | Access only the tab you clicked the icon on. |
-| Content script on all sites | A few lines that notice when a page enters fullscreen, so the window can go fullscreen while audio is captured. It reads nothing on the page. |
 
 ## Limitations
 
 - Chrome does not allow capturing its own pages (`chrome://…`) or the Chrome
   Web Store.
-- A tab can be captured by only one extension at a time, so EQ12 cannot run
-  together with another tab-audio extension or screen recorder on the same tab.
-- Capturing adds a small audio delay (tens of milliseconds), which is normally
-  not noticeable.
+- Page mode covers HTML `<video>`/`<audio>`. Sound produced directly with Web
+  Audio (browser games, some web synths) or protected media needs the
+  tab-capture mode.
+- Chrome requires a click on a page before Web Audio may start. If a video
+  autoplays on a page you have never interacted with, EQ12 waits for your
+  first click there (the status line says so). Audio is never muted while
+  waiting.
+- A tab can be captured by only one extension at a time, and capture adds a
+  small audio delay (tens of milliseconds).
 
 ## Project structure
 
 ```
 manifest.json            Extension manifest (Manifest V3)
-src/background.js        Service worker: offscreen document, capture, fullscreen fix
-src/offscreen/           Web Audio graph
+src/core.js              Band frequencies, presets, defaults (shared everywhere)
+src/chain.js             The audio chain: EQ bands, gain, limiter, analyser
+src/shared.js            ES-module wrapper around core.js and chain.js
+src/content/eq.js        Page mode: routes media elements through the chain
+src/content/fullscreen.js  Fullscreen helper for captured tabs
+src/background.js        Service worker: badge, tab capture, fullscreen fix
+src/offscreen/           Tab-capture mode audio processing
 src/popup/               Popup UI: sliders, presets, spectrum and curve
-src/content/fullscreen.js  Fullscreen helper
-src/shared.js            Band frequencies, presets and defaults
 icons/                   Extension icons
 ```
 
