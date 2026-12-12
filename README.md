@@ -1,7 +1,7 @@
 # EQ12 — 12-band equalizer and volume booster for Chrome
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="EQ12 popup" width="420">
+  <img src="docs/store/screenshot-1-bass-en.png" alt="EQ12 popup with the Bass preset: twelve faders, a glowing response curve and the live spectrum">
 </p>
 
 EQ12 is a lightweight Chrome extension that puts a proper 12-band graphic
@@ -34,6 +34,15 @@ audio software.
 - **Works with protected players too.** For DRM-protected services (e.g.
   Spotify Web, Netflix) one click enables a tab-capture fallback, and
   fullscreen video still fills the screen.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Volume boosted to 300% with the Rock preset](docs/store/screenshot-2-boost-en.png) | ![Vocal preset with its response curve](docs/store/screenshot-3-vocal-en.png) |
+| **Boost quiet videos up to 400%** with a limiter that keeps the sound clean. | **Twelve presets or your own curve**, with a live spectrum. |
+| ![Tab-capture fallback offered on a page with protected audio](docs/store/screenshot-4-drm-en.png) | |
+| **Protected players** switch to tab capture with one click. | |
 
 ## Who it is for
 
